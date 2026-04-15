@@ -6,7 +6,7 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-WORKSPACE="~/Documents/wip/hetzner"
+WORKSPACE="~/Documents/work/hetzner"
 STATE_DIR="$SCRIPT_DIR/.state"
 
 # Source the project config from deploy.sh (just the REPO_DIRS array)
