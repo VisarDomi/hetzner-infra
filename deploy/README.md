@@ -138,7 +138,7 @@ Some projects live outside the deploy workspace (`~/Documents/work/hetzner/`). T
 
 ```bash
 ln -s ~/Documents/work/trading/trader ~/Documents/work/hetzner/trader-ui
-ln -s ~/Documents/work/trading/trader-svelte ~/Documents/work/hetzner/trader-svelte
+ln -s ~/Documents/work/trading/position-opener ~/Documents/work/hetzner/position-opener
 ```
 
 If a project's `REPO_DIRS` entry points to a directory that doesn't exist directly under the workspace, check whether it lives in another repo directory (e.g. `trading-repos/`, `manga-repos/`) and create a symlink.
