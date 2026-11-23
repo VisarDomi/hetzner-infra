@@ -1,6 +1,16 @@
 # veron3 auto-deploy
 
-Push to `main` on any configured project → detected within ~1 minute, then built and deployed.
+Push to `main` on any configured project → detected within ~1 minute, then built and deployed. Check each project's publisher before pushing: `main` pushes trigger its configured watcher, webhook, or dedicated CI.
+
+## Local configuration
+
+Before running any deploy script, copy the example config and fill in your local workspace and server target:
+
+```bash
+cp deploy/deploy.conf.example deploy/deploy.conf
+```
+
+`deploy/deploy.conf` is gitignored and read by `deploy.sh`, `status.sh`, and `check-subdomains.sh` (`WORKSPACE`, `SERVER`, `SERVER_HOME`, `HUGO_BIN`).
 
 Visar's local PC (z440) is the build server. `veron3-deploy.service` checks remote `main` SHAs every 60s with one batched GitHub GraphQL request for all unique repositories. It uses the existing `gh auth` login in memory, reuses HTTPS connections where possible, and blocks between checks. Unchanged projects run no Git fetches, builds, SSH deployment commands, or working-tree scans. If the API/login is unavailable, it falls back to `git ls-remote` once per unique repo and retries the API next cycle.
 
@@ -30,12 +40,12 @@ Open `deploy/deploy.sh` and add one entry to each config array in the `PROJECT C
 
 declare -A REPO_DIRS=(
     ...existing...
-    [myapp]="my-app-repo"            # directory name under ~/Documents/work/hetzner/
+    [myapp]="my-app-repo"            # directory name under $WORKSPACE
 )
 
 declare -A SERVER_PATHS=(
     ...existing...
-    [myapp]="/home/<server-user>/myapp"      # where files go on the server
+    [myapp]="${SERVER_HOME}/myapp"   # where files go on the server
 )
 
 declare -A DEPLOY_TYPES=(
@@ -79,7 +89,7 @@ PROJECTS=(lifevault ordretten roni ura astronews myapp)
 ### Step 3: Ensure server directory exists
 
 ```bash
-ssh <server-user>@<server> "mkdir -p /home/<server-user>/myapp"
+ssh <server-user>@<server> "mkdir -p ~/<project>"
 ```
 
 For Node apps, you also need a systemd service on the server:
@@ -134,11 +144,11 @@ The watcher will immediately detect the new project has no deployed SHA and depl
 
 ## Repos outside the workspace
 
-Some projects live outside the deploy workspace (`~/Documents/work/hetzner/`). These need symlinks so the deploy script can find them. After cloning on a fresh machine, recreate these:
+Some projects live outside the deploy workspace (`$WORKSPACE`). These need symlinks so the deploy script can find them. After cloning on a fresh machine, recreate these:
 
 ```bash
-ln -s ~/Documents/work/trading/trader ~/Documents/work/hetzner/trader-ui
-ln -s ~/Documents/work/trading/position-opener ~/Documents/work/hetzner/position-opener
+ln -s ~/work/trading/trader "$WORKSPACE/trader-ui"
+ln -s ~/work/trading/position-opener "$WORKSPACE/position-opener"
 ```
 
 If a project's `REPO_DIRS` entry points to a directory that doesn't exist directly under the workspace, check whether it lives in another repo directory (e.g. `trading-repos/`, `manga-repos/`) and create a symlink.
@@ -171,7 +181,7 @@ If a project's `REPO_DIRS` entry points to a directory that doesn't exist direct
       yes
        │
        ▼
- rsync to <server-user>@<server>:/home/<server-user>/<project>/
+ rsync to <server-user>@<server>:~/<project>/
        │
        ▼
  (node only) npm ci --production && systemctl restart <service>

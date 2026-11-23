@@ -8,7 +8,16 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SERVER="<server-user>@<server>"
+CONFIG_FILE="${DEPLOY_CONFIG:-$SCRIPT_DIR/deploy.conf}"
+if [[ -f "$CONFIG_FILE" ]]; then
+    # shellcheck source=/dev/null
+    source "$CONFIG_FILE"
+fi
+SERVER="${SERVER:-}"
+if [[ -z "$SERVER" ]]; then
+    echo "ERROR: SERVER is not set (copy $SCRIPT_DIR/deploy.conf.example to $SCRIPT_DIR/deploy.conf)" >&2
+    exit 1
+fi
 SERVICES_TS="$SCRIPT_DIR/../projects-portal/src/lib/data/services.ts"
 
 log() {

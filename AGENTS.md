@@ -1,16 +1,13 @@
 # veron3 Hetzner
 
-Before deploys read ~/Documents/environment/services/hetzner-pc/README.md
-for authoritative per-project services/data, ../CREDENTIALS.md on demand and deploy/.
-SSH: ssh <server-user>@<server>; Caddy: /etc/caddy/Caddyfile. Check each project's
-publisher: main pushes trigger its configured watcher/webhook or dedicated CI.
+Read [deploy/README.md](deploy/README.md) and the private environment topology and credentials docs before a deploy.
+Check each project's publisher before pushing or deploying: `main` pushes trigger its configured watcher, webhook, or dedicated CI.
 
-Returned production projects must serve/authenticate/store data/run workers and
-local backups without the PC. PC off-server backup fetches may remain. Restore
-current authoritative state, never frozen migration copies. Preserve functionality
-and unrelated data; no blanket service/authentication resets. Required recovery
-survives reboot without an agent/helper.
+Returned production projects must serve, authenticate, store data, run workers, and take local backups without the build workstation.
+Off-server backup fetches may remain.
+Restore current authoritative state, never frozen migration copies.
+Preserve functionality and unrelated data; do not run blanket service or authentication resets.
+Required recovery must survive reboot without an agent or helper.
 
-“Move this, then circle back” preserves and resumes the unfinished repair.
-Children need exact project/destination, topology/data owner, deployment authority,
-resource/device limits, validation and delivery criteria; no inherited history.
+"Move this, then circle back" preserves and resumes the unfinished repair.
+Delegated work must state the exact project and destination, topology and data owner, deployment authority, resource and device limits, validation, and delivery criteria; do not pass inherited history.

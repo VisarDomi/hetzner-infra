@@ -6,7 +6,16 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-WORKSPACE="~/Documents/work/hetzner"
+CONFIG_FILE="${DEPLOY_CONFIG:-$SCRIPT_DIR/deploy.conf}"
+if [[ -f "$CONFIG_FILE" ]]; then
+    # shellcheck source=/dev/null
+    source "$CONFIG_FILE"
+fi
+WORKSPACE="${WORKSPACE:-}"
+if [[ -z "$WORKSPACE" ]]; then
+    echo "ERROR: WORKSPACE is not set (copy $SCRIPT_DIR/deploy.conf.example to $SCRIPT_DIR/deploy.conf)" >&2
+    exit 1
+fi
 STATE_DIR="$SCRIPT_DIR/.state"
 
 # Source the project config from deploy.sh (just the REPO_DIRS array)

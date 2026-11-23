@@ -10,12 +10,19 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-WORKSPACE="~/Documents/work/hetzner"
+CONFIG_FILE="${DEPLOY_CONFIG:-$SCRIPT_DIR/deploy.conf}"
+if [[ -f "$CONFIG_FILE" ]]; then
+    # shellcheck source=/dev/null
+    source "$CONFIG_FILE"
+fi
+WORKSPACE="${WORKSPACE:-}"
 BUILD_BASE="/tmp/veron3-build"
 DEPLOY_STATE_DIR="$SCRIPT_DIR/.state"
 LOCKFILE_CACHE_DIR="$SCRIPT_DIR/.cache"
 LOG_DIR="$SCRIPT_DIR/logs"
-SERVER="<server-user>@<server>"
+SERVER="${SERVER:-}"
+SERVER_HOME="${SERVER_HOME:-}"
+HUGO_BIN="${HUGO_BIN:-hugo}"
 
 mkdir -p "$DEPLOY_STATE_DIR" "$LOCKFILE_CACHE_DIR" "$LOG_DIR"
 
@@ -61,29 +68,35 @@ declare -A REPO_DIRS=(
 
 )
 
-declare -A SERVER_PATHS=(
-    [lifevault]="/home/<server-user>/lifevault"
-    [ordretten]="/home/<server-user>/ordretten"
-    [roni]="/home/<server-user>/roni"
-    [ura]="/home/<server-user>/ura"
+# Load local config when this block is evaluated standalone (e.g. deploy_config.py)
+if [[ -z "${SERVER_HOME:-}" && -f "${DEPLOY_CONFIG:-${SCRIPT_DIR:-.}/deploy.conf}" ]]; then
+    # shellcheck source=/dev/null
+    source "${DEPLOY_CONFIG:-${SCRIPT_DIR:-.}/deploy.conf}"
+fi
 
-    [trader-ui]="/home/<server-user>/trader-ui"
-    [position-opener]="/home/<server-user>/position-opener"
-    [position-opener-showcase]="/home/<server-user>/position-opener-showcase"
-    [visar]="/home/<server-user>/visar"
-    [biomorph]="/home/<server-user>/biomorph"
-    [cashback]="/home/<server-user>/cashback"
-    [cashback-deck]="/home/<server-user>/cashback-deck"
-    [cashback-deck-v2]="/home/<server-user>/cashback-deck-v2"
-    [cashback-v2]="/home/<server-user>/cashback-v2"
-    [cashback-v3]="/home/<server-user>/cashback-v3"
-    [blog]="/home/<server-user>/blog"
-    [admin]="/home/<server-user>/admin"
-    [pm-graph]="/home/<server-user>/pm-graph"
-    [casino]="/home/<server-user>/casino"
-    [argus]="/home/<server-user>/argus"
-    [research-visar]="/home/<server-user>/research-visar"
-    [events]="/home/<server-user>/events"
+declare -A SERVER_PATHS=(
+    [lifevault]="${SERVER_HOME}/lifevault"
+    [ordretten]="${SERVER_HOME}/ordretten"
+    [roni]="${SERVER_HOME}/roni"
+    [ura]="${SERVER_HOME}/ura"
+
+    [trader-ui]="${SERVER_HOME}/trader-ui"
+    [position-opener]="${SERVER_HOME}/position-opener"
+    [position-opener-showcase]="${SERVER_HOME}/position-opener-showcase"
+    [visar]="${SERVER_HOME}/visar"
+    [biomorph]="${SERVER_HOME}/biomorph"
+    [cashback]="${SERVER_HOME}/cashback"
+    [cashback-deck]="${SERVER_HOME}/cashback-deck"
+    [cashback-deck-v2]="${SERVER_HOME}/cashback-deck-v2"
+    [cashback-v2]="${SERVER_HOME}/cashback-v2"
+    [cashback-v3]="${SERVER_HOME}/cashback-v3"
+    [blog]="${SERVER_HOME}/blog"
+    [admin]="${SERVER_HOME}/admin"
+    [pm-graph]="${SERVER_HOME}/pm-graph"
+    [casino]="${SERVER_HOME}/casino"
+    [argus]="${SERVER_HOME}/argus"
+    [research-visar]="${SERVER_HOME}/research-visar"
+    [events]="${SERVER_HOME}/events"
 
 )
 
@@ -155,7 +168,7 @@ declare -A BUILD_CMDS=(
     [cashback-deck-v2]="true"
     [cashback-v2]="npm run build"
     [cashback-v3]="npm run build"
-    [blog]="~/go/bin/hugo"
+    [blog]="${HUGO_BIN:-hugo}"
     [admin]="cd projects-portal && npm run build"
     [pm-graph]="cd pm-graph && npm run build"
     [casino]="true"
@@ -293,13 +306,13 @@ record_build() {
         --argjson dur "$duration" \
         '{project:$p,status:$s,sha:$sha,message:$msg,timestamp:$ts,duration:$dur}')
     if [[ -f "$HOME/.local/share/hetzner-pc/ACTIVE" ]]; then
-        # One history for both builders, on Hetzner (/home/<server-user>/builds-data/builds.jsonl): the
+        # One history for both builders, on Hetzner (${SERVER_HOME}/builds-data/builds.jsonl): the
         # record is spooled on the PC's disk and sent by veron3-webhook-drain (deduplicated).
         python3 "$HOME/Documents/environment/services/hetzner-pc/deploy_webhook_drain.py" record "$json" || true
     else
-    ssh "$SERVER" "cat >> /home/<server-user>/builds/builds.jsonl" <<< "$json" 2>/dev/null || true
+    ssh "$SERVER" "cat >> ${SERVER_HOME}/builds/builds.jsonl" <<< "$json" 2>/dev/null || true
     # Trim to last 200 entries
-    ssh "$SERVER" "tail -200 /home/<server-user>/builds/builds.jsonl > /tmp/builds-trim.jsonl && mv /tmp/builds-trim.jsonl /home/<server-user>/builds/builds.jsonl" 2>/dev/null || true
+    ssh "$SERVER" "tail -200 ${SERVER_HOME}/builds/builds.jsonl > /tmp/builds-trim.jsonl && mv /tmp/builds-trim.jsonl ${SERVER_HOME}/builds/builds.jsonl" 2>/dev/null || true
     fi
 }
 
@@ -309,6 +322,7 @@ record_build() {
 # one place; this mode never fetches, builds, or takes a per-project deploy lock.
 if [[ "${1:-}" == "--watch-config" ]]; then
     shift
+    [[ -n "$WORKSPACE" ]] || die "WORKSPACE is not set (copy $SCRIPT_DIR/deploy.conf.example to $SCRIPT_DIR/deploy.conf)"
     for project in "$@"; do
         [[ -n "${REPO_DIRS[$project]:-}" ]] || die "Unknown project: $project"
         printf '%s\t%s\t%s\n' "$project" "$WORKSPACE/${REPO_DIRS[$project]}" "$DEPLOY_STATE_DIR/$project.sha"
@@ -320,6 +334,7 @@ PROJECT="${1:-}"
 ALL_PROJECTS=$(echo "${!REPO_DIRS[@]}" | tr ' ' '|')
 [[ -z "$PROJECT" ]] && die "Usage: $0 <$ALL_PROJECTS>"
 [[ -z "${REPO_DIRS[$PROJECT]:-}" ]] && die "Unknown project: $PROJECT. Available: $ALL_PROJECTS"
+[[ -n "$WORKSPACE" && -n "$SERVER" && -n "$SERVER_HOME" ]] || die "Missing WORKSPACE, SERVER, or SERVER_HOME (copy $SCRIPT_DIR/deploy.conf.example to $SCRIPT_DIR/deploy.conf)"
 
 REPO_DIR="$WORKSPACE/${REPO_DIRS[$PROJECT]}"
 BUILD_DIR="$BUILD_BASE/$PROJECT"

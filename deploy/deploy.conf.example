@@ -1,0 +1,6 @@
+# Local deployment configuration — copy to deploy/deploy.conf and fill in real values.
+# deploy/deploy.conf is gitignored and read by deploy.sh, status.sh and check-subdomains.sh.
+WORKSPACE="$HOME/work/hetzner"
+SERVER="<server-user>@<server>"
+SERVER_HOME="/home/<server-user>"
+HUGO_BIN="hugo"

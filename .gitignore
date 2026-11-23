@@ -3,6 +3,7 @@ deploy/.state/
 deploy/.cache/
 deploy/logs/
 deploy/.webhook-env
+deploy/deploy.conf
 
 # Projects portal (SvelteKit)
 projects-portal/node_modules/
