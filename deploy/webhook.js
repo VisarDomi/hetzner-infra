@@ -33,7 +33,7 @@ const REPO_MAP = {
   'VisarDomi/roni-application-tracker': 'roni',
   'VisarDomi/ura': 'ura',
   'VisarDomi/trader-ui': 'trader-ui',
-  'VisarDomi/position-opener': ['tendies', 'tendies-showcase'],
+  'VisarDomi/position-opener': ['position-opener', 'position-opener-showcase'],
   'VisarDomi/visar-dev-site': 'visar',
   'VisarDomi/biomorph-website': 'biomorph',
   'VisarDomi/cashback': ['cashback', 'cashback-deck', 'cashback-biz', 'cashback-v2', 'cashback-v3'],
