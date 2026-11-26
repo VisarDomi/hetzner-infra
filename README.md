@@ -56,4 +56,4 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s deploy/tests -v
 - **[`projects-portal/`](projects-portal)**: the admin page behind single sign-on that lists the
   hosted services (SvelteKit, static build). Some of them are friends' apps that I host.
 - **[`pm-graph/`](pm-graph)**: a dependency graph of project tickets. The ticket tracker it reads
-  is switched off, so this app is not served now.
+  is retired, so this app is no longer built or served. The source stays for reference.
