@@ -14,7 +14,7 @@ cp deploy/deploy.conf.example deploy/deploy.conf
 
 Visar's local PC (z440) is the build server. `veron3-deploy.service` checks remote `main` SHAs every 60s with one batched GitHub GraphQL request for all unique repositories. It uses the existing `gh auth` login in memory, reuses HTTPS connections where possible, and blocks between checks. Unchanged projects run no Git fetches, builds, SSH deployment commands, or working-tree scans. If the API/login is unavailable, it falls back to `git ls-remote` once per unique repo and retries the API next cycle.
 
-Only projects with a remote SHA different from `deploy/.state/<project>.sha` invoke `deploy.sh`. That script fetches and builds from `origin/main` via `git archive` (never touches the working tree), and deploys via rsync or the existing local deploy adapter. Failed or busy deployments stay pending and retry on the next check; deleting a state file still forces a redeploy. The subdomain audit runs after an actual admin deployment, rather than on unchanged checks. `veron3-webhook.service` remains the immediate push path for configured webhooks.
+Only projects with a remote SHA different from `deploy/.state/<project>.sha` invoke `deploy.sh`. That script fetches and builds from `origin/main` via `git archive` (never touches the working tree), and deploys via rsync or the existing local deploy adapter. Failed or busy deployments stay pending and retry on the next check; deleting a state file still forces a redeploy. The subdomain audit runs after an actual admin deployment, rather than on unchanged checks. GitHub push webhooks are the immediate path: the server queues each push, and `veron3-webhook-drain.service` on the PC claims it and runs the same `deploy.sh`. That receiver and queue live with the server configuration in a private repository; this watcher is the catch-up path for anything they miss.
 
 ## Quick reference
 
@@ -22,14 +22,13 @@ Only projects with a remote SHA different from `deploy/.state/<project>.sha` inv
 ./deploy/status.sh                                    # what's deployed
 journalctl --user -u veron3-deploy.service -f         # live logs
 systemctl --user restart veron3-deploy.service        # restart watcher
-journalctl --user -u veron3-webhook.service -f        # webhook logs
-systemctl --user restart veron3-webhook.service       # restart webhook receiver
+journalctl --user -u veron3-webhook-drain.service -f  # webhook queue logs
 ./deploy/deploy.sh <project>                          # manual deploy
 ```
 
 ## Adding a new project
 
-Three steps. Takes ~5 minutes.
+Five steps. Takes ~5 minutes.
 
 ### Step 1: Add config to deploy.sh
 
@@ -50,7 +49,12 @@ declare -A SERVER_PATHS=(
 
 declare -A DEPLOY_TYPES=(
     ...existing...
-    [myapp]="static"                 # "static" or "node"
+    [myapp]="static"                 # "static", "node" or "python"
+)
+
+declare -A INSTALL_CMDS=(
+    ...existing...
+    [myapp]="npm ci"                 # install command ("true" if nothing to install)
 )
 
 declare -A BUILD_CMDS=(
@@ -77,13 +81,14 @@ declare -A ENV_FILES=(
 **Deploy types:**
 - `static` — rsync build output to server path. No restart needed. (SPAs, Astro, static sites)
 - `node` — rsync build output + package.json, run `npm ci --production` on server, restart systemd service. (SvelteKit, Express, etc.)
+- `python` — rsync the source, keep the server's existing `venv`, restart the systemd service.
 
 ### Step 2: Add to watcher
 
 Open `deploy/watcher.sh` and add the project name to the `PROJECTS` array:
 
 ```bash
-PROJECTS=(lifevault ordretten roni ura astronews myapp)
+PROJECTS=(...existing... myapp)
 ```
 
 ### Step 3: Ensure server directory exists
