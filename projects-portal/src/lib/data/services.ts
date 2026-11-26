@@ -71,7 +71,7 @@ export const services: Service[] = [
 		name: 'Position Opener Showcase',
 		code: 'POSOPENDEMO',
 		icon: '\u{1F52C}',
-		description: 'Public showcase. Position Opener on a demo account, with server-owned sign-in.',
+		description: 'Private showcase on the demo account Visi. Opens only by a personal link (position-opener scripts/demo-link); without one it shows how to ask for access.',
 		url: 'https://demo.position-opener.veron3.space',
 		domain: 'demo.position-opener.veron3.space',
 		status: 'live',
